@@ -7,6 +7,27 @@ there is no supported upgrade path between alpha versions.
 
 ## [Unreleased]
 
+## [0.9.2-alpha] - 2026-12-07
+
+The home page has one address per locale: the root.
+
+### Fixed
+
+- **The home page's hreflang links named its slug.** `LocaleAlternates` built
+  every alternate from the page slug, so the home page's language cluster read
+  `/home`, `/ml/home` while the page itself was served (and canonical) at `/`
+  and `/ml`. Search engines drop a cluster that never names the URL being
+  read. The home page's alternates (and the language switcher) now point at
+  the locale roots. Other pages are unchanged.
+- **`/home` was a second copy of the home page.** The slug addresses
+  (`/home`, `/ml/home`) now answer `301` to their locale root, keeping any
+  query string, so indexed slug URLs fold into the root.
+
+Both apply only when the page router owns `/`. With a panel or another route
+mounted there, the slug stays the home page's address and nothing changes.
+`FrontPage` now holds that check (moved out of `PageRenderer`) and the
+"is this the home page or one of its translations" test.
+
 ## [0.9.1-alpha] - 2026-11-20
 
 Translated site kits. A kit can now carry the same site in several locales —

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Magna\Pages\Render;
 
-use Illuminate\Support\Facades\Route;
 use Magna\Blocks\BlockNode;
 use Magna\Blocks\BlockRegistry;
 use Magna\Blocks\PageTree;
@@ -18,6 +17,7 @@ use Magna\Pages\Experiments\ExperimentTracker;
 use Magna\Pages\Menus\MenuManager;
 use Magna\Pages\PagesSettings;
 use Magna\Pages\Render\Conditions\ConditionEvaluator;
+use Magna\Pages\Routing\FrontPage;
 use Magna\Pages\Routing\PageUrls;
 use Magna\Pages\Templates\PopupTargeting;
 use Magna\Pages\Templates\TemplatePartResolver;
@@ -48,9 +48,6 @@ final class PageRenderer
      */
     private const HEADER_MENU_HANDLE = 'primary';
 
-    /** Whether a route other than the page fallback answers GET / (memoised). */
-    private ?bool $rootClaimed = null;
-
     /** @var array<string, string|null> settings page id => its translation_group (memoised) */
     private array $settingsPageGroups = [];
 
@@ -69,6 +66,7 @@ final class PageRenderer
         private readonly ExperimentTracker $experiments,
         private readonly DocumentHead $head,
         private readonly ChromeRenderer $chrome,
+        private readonly FrontPage $frontPage,
     ) {}
 
     public function render(Entry $page, bool $builderMode = false, bool $withParts = true): string
@@ -468,7 +466,7 @@ final class PageRenderer
      */
     private function homeUrl(): string
     {
-        if (! $this->rootIsClaimed()) {
+        if ($this->frontPage->servesRoot()) {
             return '/';
         }
 
@@ -479,32 +477,5 @@ final class PageRenderer
         }
 
         return $this->pageUrls->forIds([$id])[$id] ?? '/';
-    }
-
-    /**
-     * Whether a route other than the page fallback answers GET /.
-     *
-     * Asked of the router rather than of any one package: a panel, a
-     * marketing controller or another plugin could all be the thing sitting
-     * on the root, and the answer a theme needs is the same in every case.
-     * The page fallback's own URI is a placeholder, never a literal "/".
-     */
-    private function rootIsClaimed(): bool
-    {
-        // Memoised: the route table cannot change mid-request, and this
-        // walks all of it.
-        if ($this->rootClaimed !== null) {
-            return $this->rootClaimed;
-        }
-
-        $claimed = false;
-        foreach (Route::getRoutes()->getRoutes() as $route) {
-            if ($route->uri() === '/' && in_array('GET', $route->methods(), true)) {
-                $claimed = true;
-                break;
-            }
-        }
-
-        return $this->rootClaimed = $claimed;
     }
 }

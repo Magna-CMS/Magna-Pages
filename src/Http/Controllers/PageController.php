@@ -15,6 +15,7 @@ use Magna\Pages\Collections\CollectionResponder;
 use Magna\Pages\Frontend\FrontendPageResponder;
 use Magna\Pages\PagesSettings;
 use Magna\Pages\Render\PageRenderer;
+use Magna\Pages\Routing\FrontPage;
 use Magna\Pages\Routing\PageRouteResolver;
 use Magna\Pages\Routing\RedirectManager;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,6 +36,7 @@ final class PageController
         private readonly CollectionResponder $collections,
         private readonly LocaleUrls $localeUrls,
         private readonly Container $container,
+        private readonly FrontPage $frontPage,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -97,6 +99,18 @@ final class PageController
             }
 
             return $this->notFound($settings);
+        }
+
+        // The home page asked for by its slug (/home, /ml/home) moves for
+        // good to its locale root, so search engines fold the two addresses
+        // into the one that is canonical. Only when the page router owns
+        // "/": with a panel mounted there, the slug is the home page's sole
+        // address and must keep answering.
+        if ($localizedPath !== '' && $this->frontPage->isHome($entry, $settings) && $this->frontPage->servesRoot()) {
+            $query = $request->getQueryString();
+            $root = url($this->localeUrls->urlFor($this->localeUrls->effective($locale), ''));
+
+            return response('', 301, ['Location' => $query !== null && $query !== '' ? $root.'?'.$query : $root]);
         }
 
         $html = $this->renderer->render($entry);
