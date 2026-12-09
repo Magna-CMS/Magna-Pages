@@ -6,9 +6,9 @@ namespace Magna\Pages\Filament\Pages;
 
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Magna\Content\Entry;
 use Magna\Pages\Builder\ApprovalManager;
 use Magna\Pages\Builder\Exceptions\PatchException;
+use Magna\Pages\Builder\PendingPublishQueue;
 use Magna\Pages\Builder\PublishRequest;
 use Magna\Users\User;
 
@@ -77,22 +77,14 @@ class ReviewQueuePage extends Page
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
-        $pending = PublishRequest::query()
-            ->where('status', PublishRequest::STATUS_PENDING)
-            ->orderBy('created_at')
-            ->get();
-
-        $pages = Entry::type('page')->findMany($pending->pluck('entry_id'))->keyBy(
-            fn (Entry $entry): string => (string) $entry->getKey(),
-        );
-        $requesters = User::query()->findMany($pending->pluck('requested_by'))->keyBy('id');
+        $queue = PendingPublishQueue::load();
 
         return [
-            'requests' => $pending->map(fn (PublishRequest $request): array => [
+            'requests' => $queue->requests->map(fn (PublishRequest $request): array => [
                 'id' => $request->id,
-                'title' => (string) ($pages[$request->entry_id]?->getAttribute('title') ?? 'Deleted page'),
+                'title' => (string) ($queue->pageOf($request)?->getAttribute('title') ?? 'Deleted page'),
                 'note' => $request->note,
-                'requester' => $requesters[$request->requested_by]?->name ?? 'Unknown user',
+                'requester' => $queue->requesterName($request),
                 'age' => $request->created_at?->diffForHumans() ?? '',
                 'builderUrl' => url('/pages-builder/edit/'.$request->entry_id),
             ])->all(),

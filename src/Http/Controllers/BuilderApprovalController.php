@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Magna\Content\Entry;
 use Magna\Pages\Builder\ApprovalManager;
 use Magna\Pages\Builder\Exceptions\PatchException;
+use Magna\Pages\Builder\PendingPublishQueue;
 use Magna\Pages\Builder\PublishRequest;
 use Magna\Users\User;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -53,24 +54,16 @@ final class BuilderApprovalController
     {
         Gate::authorize('pages.publish');
 
-        $pending = PublishRequest::query()
-            ->where('status', PublishRequest::STATUS_PENDING)
-            ->orderBy('created_at')
-            ->get();
-
-        $pages = Entry::type('page')->findMany($pending->pluck('entry_id'))->keyBy(
-            fn (Entry $entry): string => (string) $entry->getKey(),
-        );
-        $requesters = User::query()->findMany($pending->pluck('requested_by'))->keyBy('id');
+        $queue = PendingPublishQueue::load();
 
         return response()->json([
-            'requests' => $pending->map(fn (PublishRequest $entry): array => [
+            'requests' => $queue->requests->map(fn (PublishRequest $entry): array => [
                 ...$this->payload($entry),
                 'page' => [
-                    'title' => $pages[$entry->entry_id]?->getAttribute('title'),
-                    'slug' => $pages[$entry->entry_id]?->getAttribute('slug'),
+                    'title' => $queue->pageOf($entry)?->getAttribute('title'),
+                    'slug' => $queue->pageOf($entry)?->getAttribute('slug'),
                 ],
-                'requester' => $requesters[$entry->requested_by]?->name ?? 'Unknown user',
+                'requester' => $queue->requesterName($entry),
             ]),
         ]);
     }
