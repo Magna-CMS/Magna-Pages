@@ -7,6 +7,26 @@ there is no supported upgrade path between alpha versions.
 
 ## [Unreleased]
 
+## [0.9.3-alpha] - 2026-12-09
+
+A plugin page drawn in the site shell gets its plugin's own SEO head.
+
+### Changed
+
+- **Frontend pages ask Magna SEO who owns their path.** With SEO 1.3, the source that claims the
+  path supplies the head. A blog post then gets its article metadata, author and featured image,
+  and a blog listing gets its pagination links. The subject's stored SEO override applies in
+  full: title, canonical, robots, Open Graph, Twitter and share images. Before, only the
+  description applied. Pages still knows nothing about any plugin. A path no source claims, and
+  any page on an older SEO, keeps the minimal head it had.
+
+### Fixed
+
+- **A/B tracking answered 419 for guests.** The tracking route exempted `ValidateCsrfToken`, but
+  on Laravel 13 the web group registers its parent class, `PreventRequestForgery`. Exempting the
+  subclass removed nothing. A guest's POST has no token, because the page that sends it can come
+  from a shared cache, so every one was refused. The route now exempts `PreventRequestForgery`.
+
 ## [0.9.2-alpha] - 2026-12-07
 
 The home page has one address per locale: the root.

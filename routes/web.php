@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 use Magna\Pages\Http\Controllers\BuilderAccessibilityController;
 use Magna\Pages\Http\Controllers\BuilderApiController;
@@ -90,10 +90,16 @@ Route::middleware('auth')->prefix('pages-builder')->group(function (): void {
 /*
  * A/B counters from the public page. Throttled per IP, and deliberately
  * NOT CSRF-relevant: it carries no session meaning and writes only two
- * integers on a row a document already declared.
+ * integers on a row a document already declared. It must accept a guest
+ * with no session cookie, because the page posting it may come from a
+ * shared cache.
+ *
+ * The exemption names PreventRequestForgery, the class the web group
+ * actually registers. Naming its subclass ValidateCsrfToken removes
+ * nothing, so every such POST answered 419 in production.
  */
 Route::post('/pages-experiments/track', [ExperimentController::class, 'track'])
-    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->withoutMiddleware([PreventRequestForgery::class])
     ->middleware('throttle:60,1')
     ->name('pages.experiments.track');
 

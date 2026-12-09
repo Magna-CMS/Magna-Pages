@@ -6,13 +6,16 @@ namespace Magna\Pages\Seo;
 
 use DateTimeImmutable;
 use Magna\Content\Entry;
+use Magna\Frontend\RenderContext;
 use Magna\Pages\Render\DocumentHeadContext;
 use Magna\Pages\Render\DocumentHeadFragment;
+use Magna\Seo\Contracts\ResolvesSubjectsByPath;
 use Magna\Seo\Enums\SubjectType;
 use Magna\Seo\Head\HeadHtmlRenderer;
 use Magna\Seo\Head\SeoHeadRenderer;
 use Magna\Seo\Models\SeoMeta;
 use Magna\Seo\Registry\SeoSourceRegistry;
+use Magna\Seo\Subjects\ResolvedSubject;
 use Magna\Seo\Subjects\SeoSubject;
 use Magna\Seo\Support\SeoMetaRepository;
 
@@ -25,13 +28,21 @@ use Magna\Seo\Support\SeoMetaRepository;
  * by the author is printed verbatim rather than run through a template. An
  * explicit per-page SEO override still wins over both.
  *
- * Anything else drawn in the site shell (a blog, a collection) gets a minimal
- * subject for now — canonical, share card, site image, verification — so the
- * whole site carries the same site-wide signals.
+ * Anything else drawn in the site shell (a plugin's frontend page, a
+ * collection) is asked of SEO by path: the plugin whose source owns the URL
+ * answers with its full subject — a blog post with its article metadata,
+ * author and featured image, a listing as a collection with its own
+ * pagination — and its stored per-entity override applies in full, exactly as
+ * a page's does. Pages never learns what a blog post is. A path nobody claims
+ * gets a minimal subject — canonical, share card, site image, verification —
+ * so the whole site carries the same site-wide signals.
  */
 final class PagesSeoHead
 {
-    public function __construct(private readonly PagesSeoSource $source) {}
+    public function __construct(
+        private readonly PagesSeoSource $source,
+        private readonly RenderContext $render,
+    ) {}
 
     public function __invoke(DocumentHeadContext $context): ?DocumentHeadFragment
     {
@@ -44,7 +55,7 @@ final class PagesSeoHead
 
         [$subject, $override] = $context->kind === DocumentHeadContext::KIND_PAGE && $entry instanceof Entry
             ? [$this->source->subjectFor($entry), $this->pageOverride($entry, $context)]
-            : [$this->frontendSubject($context), $this->frontendOverride($context)];
+            : $this->frontend($context);
 
         $head = app(SeoHeadRenderer::class)->head($subject, $override);
 
@@ -66,13 +77,7 @@ final class PagesSeoHead
         $stored = app(SeoMetaRepository::class)->forModel($entry);
         $override = $stored !== null ? clone $stored : new SeoMeta;
 
-        if (trim((string) $override->title) === '' && $context->seoTitle !== '') {
-            $override->title = $context->seoTitle;
-        }
-
-        if (trim((string) $override->description) === '' && $context->metaDescription !== '') {
-            $override->description = $context->metaDescription;
-        }
+        $this->fillBlanks($override, $context);
 
         // The not-found page answers a URL that does not exist. Whatever an
         // editor set, it must never be indexed as content.
@@ -81,6 +86,74 @@ final class PagesSeoHead
         }
 
         return $override;
+    }
+
+    /**
+     * The subject and override for anything drawn in the shell that is not a
+     * page: the owning source's own subject when one claims the path, else the
+     * minimal one.
+     *
+     * @return array{0: SeoSubject, 1: ?SeoMeta}
+     */
+    private function frontend(DocumentHeadContext $context): array
+    {
+        $resolved = $context->isNotFound ? null : $this->claimed($context);
+
+        return $resolved !== null
+            ? [$resolved->subject, $this->claimedOverride($resolved, $context)]
+            : [$this->frontendSubject($context), $this->frontendOverride($context)];
+    }
+
+    /**
+     * The subject a registered source serves at this request's path. Path
+     * resolution arrived in SEO 1.3; an older SEO has no way to answer, and
+     * every frontend page keeps the minimal subject it always had.
+     */
+    private function claimed(DocumentHeadContext $context): ?ResolvedSubject
+    {
+        if (! interface_exists(ResolvesSubjectsByPath::class)) {
+            return null;
+        }
+
+        return app(SeoSourceRegistry::class)->resolvePath($this->path($context), $this->render->page());
+    }
+
+    /**
+     * The claimed subject's stored override, in full — SEO title, canonical,
+     * robots, Open Graph, Twitter, share images — never written back. What the
+     * frontend page itself supplied fills only what the override leaves blank.
+     */
+    private function claimedOverride(ResolvedSubject $resolved, DocumentHeadContext $context): SeoMeta
+    {
+        $modelClass = $resolved->source->modelClass();
+        $modelId = $resolved->subject->modelId;
+
+        $stored = $modelClass !== null && $modelId !== null && $modelId !== ''
+            ? app(SeoMetaRepository::class)->for($modelClass, $modelId)
+            : null;
+        $override = $stored !== null ? clone $stored : new SeoMeta;
+
+        $this->fillBlanks($override, $context);
+
+        return $override;
+    }
+
+    /** The document's own title and description, where the override has none. */
+    private function fillBlanks(SeoMeta $override, DocumentHeadContext $context): void
+    {
+        if (trim((string) $override->title) === '' && $context->seoTitle !== '') {
+            $override->title = $context->seoTitle;
+        }
+
+        if (trim((string) $override->description) === '' && $context->metaDescription !== '') {
+            $override->description = $context->metaDescription;
+        }
+    }
+
+    /** The request's site-relative path, leading slash, locale prefix kept. */
+    private function path(DocumentHeadContext $context): string
+    {
+        return '/'.ltrim((string) parse_url($context->requestUrl, PHP_URL_PATH), '/');
     }
 
     private function frontendSubject(DocumentHeadContext $context): SeoSubject
