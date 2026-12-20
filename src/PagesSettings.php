@@ -26,6 +26,14 @@ class PagesSettings extends Settings
     public bool $maintenance_mode = false;
 
     /**
+     * Instant navigation feel on the public site: the top progress bar and
+     * link prefetching (Speculation Rules + hover fallback), injected into
+     * every rendered guest page. On by default; a site that wants neither
+     * turns both off here with one switch.
+     */
+    public bool $navigation_feedback = true;
+
+    /**
      * How the site reads: `system` follows the visitor's preference,
      * `light` and `dark` pin it.
      *

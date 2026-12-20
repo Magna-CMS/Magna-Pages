@@ -67,6 +67,7 @@ class PagesSettingsPage extends Page implements HasForms
             'home_page_id' => $settings->home_page_id,
             'not_found_page_id' => $settings->not_found_page_id,
             'maintenance_mode' => $settings->maintenance_mode,
+            'navigation_feedback' => $settings->navigation_feedback,
             'color_scheme' => $settings->color_scheme,
             'default_header_id' => $settings->default_header_id,
             'default_footer_id' => $settings->default_footer_id,
@@ -218,6 +219,14 @@ class PagesSettingsPage extends Page implements HasForms
                             ->helperText('Saving this signs nobody out and changes no content — only the address of the panel. Bookmarks pointing at the old one stop working, and "/" starts serving the home page. From a shell: php artisan magna:panel:path --root puts it back.'),
                     ]),
 
+                Section::make('Navigation feel')
+                    ->description('How the site responds the moment a visitor clicks a link.')
+                    ->schema([
+                        Toggle::make('navigation_feedback')
+                            ->label('Progress bar and link prefetching')
+                            ->helperText('Shows a thin loading bar at the top of the viewport while the next page loads, and prefetches likely next pages to make navigation feel instant. On for every page a visitor sees; the admin panel is never affected.'),
+                    ]),
+
                 Section::make('Availability')
                     ->schema([
                         Toggle::make('maintenance_mode')
@@ -233,6 +242,7 @@ class PagesSettingsPage extends Page implements HasForms
         $settings->home_page_id = $this->stringOrNull($this->data['home_page_id'] ?? null);
         $settings->not_found_page_id = $this->stringOrNull($this->data['not_found_page_id'] ?? null);
         $settings->maintenance_mode = (bool) ($this->data['maintenance_mode'] ?? false);
+        $settings->navigation_feedback = (bool) ($this->data['navigation_feedback'] ?? false);
         $settings->default_header_id = $this->stringOrNull($this->data['default_header_id'] ?? null);
         $settings->default_footer_id = $this->stringOrNull($this->data['default_footer_id'] ?? null);
 

@@ -113,6 +113,18 @@ final class PageCacheWriter
             $collector->expiresAt(),
             $expiresAt,
         ]);
+
+        /*
+         * A moment already behind us means what drew the page has changed
+         * and the change has not landed yet (a scheduler that has not run).
+         * Storing it anyway used to write a row with a one-second life and
+         * answer "miss" — every request a miss, with nothing saying why.
+         * Not storing answers "bypass", which is the truth.
+         */
+        if ($expiry !== null && ! $expiry->isFuture()) {
+            return false;
+        }
+
         $ttl = $expiry === null
             ? null
             : max(1, min(PageCache::DEFAULT_TTL_SECONDS, (int) now()->diffInSeconds($expiry, false)));

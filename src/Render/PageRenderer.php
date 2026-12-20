@@ -67,6 +67,7 @@ final class PageRenderer
         private readonly DocumentHead $head,
         private readonly ChromeRenderer $chrome,
         private readonly FrontPage $frontPage,
+        private readonly NavigationFeedback $navigationFeedback,
     ) {}
 
     public function render(Entry $page, bool $builderMode = false, bool $withParts = true): string
@@ -224,7 +225,7 @@ final class PageRenderer
             ))
             : DocumentHeadFragment::empty();
 
-        return view($this->themeViews->layoutView(), [
+        $html = view($this->themeViews->layoutView(), [
             'title' => $title,
             /*
              * What search engines and share cards read.
@@ -352,6 +353,14 @@ final class PageRenderer
             // plugin frontend page's provider supplies its own.
             'localeAlternates' => $localeAlternates,
         ])->render();
+
+        // Only a document a visitor actually reads gets the navigation
+        // feedback snippet — same gate as the head contract above: never
+        // the builder canvas, never chrome being edited, never a template
+        // document rendered bare.
+        return ! $builderMode && $chromeSlot === null && $withParts
+            ? $this->navigationFeedback->inject($html)
+            : $html;
     }
 
     /**
