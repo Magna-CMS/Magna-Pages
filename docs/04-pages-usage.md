@@ -21,17 +21,32 @@ Type a title under **New page** and choose one of:
 The slug is generated from the title. Pages are hierarchical, so a page under a parent page is
 served at the parent's path plus its own slug.
 
+### The page tree
+
+On a site with up to 300 pages, the table shows every page as a tree, each child indented under its
+parent. To nest a page, drag it onto the page it should go under; to move it back to the top level,
+drag it onto the **Drop here to move to the top level** strip that appears while dragging. **Move**
+on a row does the same without dragging: pick the new parent (or **Top level**) and click **Move**.
+
+Moving a page changes its URL and the URLs of every page under it. The old addresses redirect to
+the new ones with a 301. A page cannot be moved under itself or under one of its own children, and
+a move that would give two pages the same URL is refused with a notice.
+
+The parent can also be set from **Edit fields**, in the **Parent** field of core's entry form.
+
 ### Recent pages
 
-The table lists the 25 most recently changed pages, newest first. Use **Search pages…** to filter
-by title. When there are more, **See all pages** opens core's full entry list for the Page type.
+While you search, and on sites with more than 300 pages, the table lists the 25 most recently
+changed pages, newest first. Use **Search pages…** to filter by title. When there are more, **See
+all pages** opens core's full entry list for the Page type.
 
-Each row shows the title, path, status and when it last changed, with three actions:
+Each row shows the title, path, status and when it last changed, with these actions:
 
 | Action | What it does |
 |---|---|
 | **Open builder** | Opens the page in the visual builder |
 | **Edit fields** | Opens core's entry form for the page |
+| **Move** | Opens the **Move under** bar (tree only) |
 | **View** | Opens the public page in a new tab (published pages only) |
 
 Two extra badges can appear beside the status:

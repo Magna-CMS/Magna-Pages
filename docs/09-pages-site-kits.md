@@ -36,7 +36,7 @@ are used for three things:
 | Key | Contents |
 |---|---|
 | `format`, `version` | Must be `magna-site-kit` and `1`. Anything else is refused. |
-| `pages` | One row per page and locale: `status`, `title`, `slug`, `path`, `locale`, `translation_group`, `template`, `meta_title`, `meta_description`, `blocks_data`, `page_settings` (only the keys that have a value) |
+| `pages` | One row per page and locale: `status`, `title`, `slug`, `path`, `locale`, `translation_group`, `template`, `meta_title`, `meta_description`, `blocks_data`, `page_settings`, `parent` (only the keys that have a value) |
 | `templates` | The same row shape for template parts, popups and collection templates, plus `kind` |
 | `menus` | `handle`, `name` and the item `tree`, with page items referring to pages by slug |
 | `patterns` | `name`, `kind` (`section` or `block`) and the pattern's `document` |
@@ -46,6 +46,27 @@ are used for three things:
 Everything refers to other things by **slug, handle or name, never by database id**. Ids differ
 between environments; slugs are the site's own names. A page row is identified by its slug and
 locale together, so the same slug in two locales is one page and its translation.
+
+### Nesting pages: `parent`
+
+A page row nests under another page with `parent`, naming the parent by slug:
+
+```json
+{ "slug": "case-studies", "title": "Case studies" },
+{ "slug": "acme", "title": "Acme", "parent": "case-studies" }
+```
+
+The child is served at `/case-studies/acme`. Where the same slug exists under different parents,
+name the parent by its full path instead (`"parent": "work/overview"`). An export writes the
+parent's path.
+
+- Rows can be listed in any order: parents are applied before their children. A parent the kit
+  does not contain is looked up among the site's existing pages.
+- A localized row looks for its parent in its own locale first, then the fallback locale.
+- No `parent` key leaves an existing page where it is; `"parent": null` moves it to the top level.
+- A `parent` that names no page is ignored: a new page is created at the top level.
+
+The same applies to sync, demo-content imports and theme updates.
 
 ### What a kit does not contain
 
