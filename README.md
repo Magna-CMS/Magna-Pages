@@ -1,5 +1,7 @@
 <h1 align="center">Magna Pages</h1>
 
+<p align="center"><a href="https://magna.jrstudios.dev">Website</a> · <a href="https://magna.jrstudios.dev/docs">Documentation</a></p>
+
 <p align="center">
   <strong>A visual page builder plugin for <a href="https://github.com/Magna-CMS/Magna">Magna CMS</a>.</strong><br>
   Drag-and-drop pages, templates, menus and global styles — built on Laravel 13 and Filament 5.
