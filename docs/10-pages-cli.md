@@ -109,7 +109,7 @@ a `tokens.json` for additional tokens (a token the host theme already declares i
 - It refuses to overwrite an existing directory.
 
 ```bash
-php artisan magna:theme-addon:make acme/forms-styles --extends=magna/launch --pairs-with=magna-cms/forms
+php artisan magna:theme-addon:make acme/forms-styles --extends=magna-cms/launch --pairs-with=magna-cms/forms
 ```
 
 Run `magna:theme:check` on the addon when you have added its views.

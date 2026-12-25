@@ -115,7 +115,7 @@ class InstallDemoCommand extends Command
         // must look finished, but never silently replace a chosen theme.
         if (ThemeSettings::get()->active === null) {
             try {
-                $themes->activate('magna/launch');
+                $themes->activate('magna-cms/launch');
                 $this->info('Activated the Launch theme.');
             } catch (Throwable) {
                 $this->warn('Launch theme not installed — pages will use the built-in shell.');
