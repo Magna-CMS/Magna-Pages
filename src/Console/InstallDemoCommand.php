@@ -34,7 +34,7 @@ class InstallDemoCommand extends Command
         ThemeManager $themes,
     ): int {
         if (! $schemaRegistry->has('page')) {
-            $this->error('The page content type is missing — enable the magna/pages plugin first.');
+            $this->error('The page content type is missing — enable the magna-cms/pages plugin first.');
 
             return self::FAILURE;
         }

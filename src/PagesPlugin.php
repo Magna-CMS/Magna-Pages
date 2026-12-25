@@ -71,7 +71,7 @@ use Magna\Themes\ThemeContentUpdater;
 use Magna\Themes\ThemeSettings;
 
 /**
- * Entry point for the magna/pages plugin — the rendered-frontend layer
+ * Entry point for the magna-cms/pages plugin — the rendered-frontend layer
  * (docs/magna-pages/ in the core repo is the full plan).
  *
  * Skeleton scope (Phase A item 5):
