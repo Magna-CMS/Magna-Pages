@@ -100,7 +100,7 @@ Route::middleware('auth')->prefix('pages-builder')->group(function (): void {
  */
 Route::post('/pages-experiments/track', [ExperimentController::class, 'track'])
     ->withoutMiddleware([PreventRequestForgery::class])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:30,1')
     ->name('pages.experiments.track');
 
 Route::fallback(PageController::class)->name('pages.web.show');
