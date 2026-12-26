@@ -97,6 +97,8 @@ class SiteKit
             'pages' => $this->differ->entries('page', $this->kitEntries($kit, 'pages')),
             'templates' => $this->differ->entries('pages_template', $this->kitEntries($kit, 'templates')),
             'menus' => $this->differ->menus($this->kitMenus($kit)),
+            'patterns' => $this->differ->patterns(is_array($kit['patterns'] ?? null) ? array_values($kit['patterns']) : []),
+            'settings' => $this->differ->settings(is_array($kit['settings'] ?? null) ? $kit['settings'] : []),
         ];
 
         foreach ($this->sectionMap() as $key => $section) {
