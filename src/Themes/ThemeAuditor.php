@@ -85,6 +85,7 @@ class ThemeAuditor
             return [['level' => 'error', 'file' => ThemeManifest::FILENAME, 'message' => $e->getMessage()]];
         }
 
+        $this->auditType($base, $findings);
         $this->auditTokens($base, $findings);
 
         foreach ($this->viewFiles($base.'/views') as $file) {
@@ -97,6 +98,30 @@ class ThemeAuditor
         }
 
         return $findings;
+    }
+
+    /**
+     * Core treats any unknown theme.json `type` as a plain theme — silently
+     * dropping `extends`/`pairsWith` — so the audit is where an author hears
+     * about the typo (e.g. "addon" instead of "magna-theme-addon").
+     *
+     * @param  list<array{level: string, file: string, message: string}>  $findings
+     */
+    private function auditType(string $base, array &$findings): void
+    {
+        $decoded = json_decode((string) file_get_contents($base.'/'.ThemeManifest::FILENAME), true);
+        if (! is_array($decoded) || ! array_key_exists('type', $decoded)) {
+            return;
+        }
+
+        $type = $decoded['type'];
+        if ($type === ThemeManifest::TYPE_THEME || $type === ThemeManifest::TYPE_ADDON) {
+            return;
+        }
+
+        $shown = is_string($type) ? $type : (json_encode($type) ?: 'unknown');
+        $findings[] = ['level' => 'warning', 'file' => ThemeManifest::FILENAME,
+            'message' => "theme.json type '{$shown}' is not recognised; treated as ".ThemeManifest::TYPE_THEME.' (use '.ThemeManifest::TYPE_ADDON.' for addons).'];
     }
 
     /** @param list<array{level: string, file: string, message: string}> $findings */
