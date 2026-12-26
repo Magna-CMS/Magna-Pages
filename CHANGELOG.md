@@ -7,6 +7,19 @@ there is no supported upgrade path between alpha versions.
 
 ## [Unreleased]
 
+## [0.9.6-alpha] - 2026-12-26
+
+### Security
+
+- **Experiment beacon counts are deduplicated per visitor.** A visitor could previously inflate
+  an experiment's impression and conversion counts by replaying the public beacon. Each
+  visitor is now counted once per experiment event, and the beacon throttle is tightened to
+  30 requests a minute.
+
+### Changed
+
+- A `theme.json` whose `type` is not a recognised value now logs a warning.
+
 ### Fixed
 
 - **The demo never activated Launch.** `magna:pages:demo` asked for `magna/launch`, but the theme's
