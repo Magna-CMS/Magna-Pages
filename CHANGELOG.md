@@ -7,6 +7,12 @@ there is no supported upgrade path between alpha versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The demo never activated Launch.** `magna:pages:demo` asked for `magna/launch`, but the theme's
+  name is `magna-cms/launch`, so it reported "Launch theme not installed" even when it was. The
+  `magna:theme-addon:make` example in the CLI docs used the old name too.
+
 ## [0.9.3-alpha] - 2026-12-09
 
 A plugin page drawn in the site shell gets its plugin's own SEO head.
