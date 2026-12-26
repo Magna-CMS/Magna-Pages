@@ -26,8 +26,22 @@ final class ExperimentController
             (string) $request->input('experiment', ''),
             (string) $request->input('variant', ''),
             (string) $request->input('event', ''),
+            $this->visitor($request),
         );
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * The beacon may arrive without a session cookie (shared cache), so the
+     * visitor falls back to a fingerprint of the connection.
+     */
+    private function visitor(Request $request): string
+    {
+        $session = $request->hasSession() && $request->hasCookie((string) config('session.cookie'))
+            ? $request->session()->getId()
+            : '';
+
+        return $session !== '' ? 'session:'.$session : 'client:'.hash('sha256', ($request->ip() ?? '').'|'.$request->userAgent());
     }
 }

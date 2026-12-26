@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Magna\Pages\Experiments;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,7 +20,16 @@ class ExperimentTracker
 {
     private const NAME_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,63}$/i';
 
-    public function record(string $experiment, string $variant, string $event): bool
+    /** How long one visitor's count for a variant and event is remembered. */
+    private const DEDUPE_SECONDS = 86400;
+
+    /**
+     * @param  string|null  $visitor  an opaque per-visitor token (session id, or a
+     *                                fingerprint when there is no session); the
+     *                                same visitor counts once per variant and
+     *                                event per day. Null skips deduplication.
+     */
+    public function record(string $experiment, string $variant, string $event, ?string $visitor = null): bool
     {
         if (preg_match(self::NAME_PATTERN, $experiment) !== 1
             || preg_match(self::NAME_PATTERN, $variant) !== 1
@@ -34,6 +44,10 @@ class ExperimentTracker
             return false;
         }
 
+        if ($visitor !== null && ! Cache::add($this->dedupeKey($experiment, $variant, $event, $visitor), 1, self::DEDUPE_SECONDS)) {
+            return false;
+        }
+
         $column = $event === 'exposure' ? 'exposures' : 'conversions';
 
         DB::table('pages_experiment_stats')
@@ -42,6 +56,11 @@ class ExperimentTracker
             ->increment($column);
 
         return true;
+    }
+
+    private function dedupeKey(string $experiment, string $variant, string $event, string $visitor): string
+    {
+        return 'pages:experiment:'.hash('sha256', implode('|', [$experiment, $variant, $event, $visitor]));
     }
 
     /**

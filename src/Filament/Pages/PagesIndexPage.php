@@ -6,12 +6,16 @@ namespace Magna\Pages\Filament\Pages;
 
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Gate;
 use Magna\Admin\Resources\EntryResource;
 use Magna\Content\Entry;
 use Magna\Content\EntryManager;
+use Magna\Content\Exceptions\SchemaException;
 use Magna\Pages\Builder\ApprovalManager;
 use Magna\Pages\Builder\ChromeStarter;
 use Magna\Pages\Cache\PageCache;
+use Magna\Pages\Filament\PageTree;
+use Magna\Settings\LocalizationSettings;
 
 /**
  * The Pages screen: every page on the site, with the three doors an editor
@@ -62,6 +66,19 @@ class PagesIndexPage extends Page
 
     public string $newPopupTitle = '';
 
+    /**
+     * Up to this many pages, the unsearched list is the whole site as a
+     * tree an editor can drag pages around in; past it, the bounded
+     * recent-work list below, because a tree with a hole in it misleads.
+     */
+    private const TREE_LIMIT = 300;
+
+    /** The page the "Move under…" bar is moving, when it is open. */
+    public ?string $movingPageId = null;
+
+    /** Where the "Move under…" bar will put it: a page id, or '' for the top level. */
+    public string $moveTargetId = '';
+
     public static function canAccess(): bool
     {
         return auth()->user()?->can('pages.content') ?? false;
@@ -86,6 +103,65 @@ class PagesIndexPage extends Page
         ], auth()->id() !== null ? (string) auth()->id() : null);
 
         $this->redirect(url('/pages-builder/edit/'.$entry->getKey()));
+    }
+
+    /**
+     * Re-parent a page: the drop target of a drag on the tree, and the
+     * "Move under…" bar's action. A null or empty parent is the top level.
+     *
+     * The path rebuild, the descendants' paths, and the old URLs' 301s are
+     * all EntryManager's (HierarchyMaintainer + the rename listener); a
+     * cycle or a URL collision comes back as the reason, not an error page.
+     */
+    public function movePage(string $id, ?string $parentId, EntryManager $entries): void
+    {
+        Gate::authorize('content.page.update');
+
+        /** @var Entry|null $page */
+        $page = Entry::type('page')->find($id);
+        $parentId = $parentId === '' ? null : $parentId;
+        if ($page === null || $page->parent_id === $parentId) {
+            $this->cancelMove();
+
+            return;
+        }
+
+        try {
+            $entries->update($page, ['parent_id' => $parentId], auth()->id() !== null ? (string) auth()->id() : null);
+        } catch (SchemaException $e) {
+            Notification::make()->title('Could not move the page')->body($e->getMessage())->danger()->send();
+
+            return;
+        }
+
+        $this->cancelMove();
+
+        Notification::make()
+            ->title('Moved: now at /'.$page->path)
+            ->body('Links to the old address redirect here.')
+            ->success()
+            ->send();
+    }
+
+    /** Open the "Move under…" bar for one page — the drag-free way to nest. */
+    public function startMove(string $id): void
+    {
+        $this->movingPageId = $id;
+        $page = Entry::type('page')->find($id);
+        $this->moveTargetId = $page instanceof Entry ? (string) ($page->parent_id ?? '') : '';
+    }
+
+    public function cancelMove(): void
+    {
+        $this->movingPageId = null;
+        $this->moveTargetId = '';
+    }
+
+    public function confirmMove(EntryManager $entries): void
+    {
+        if ($this->movingPageId !== null) {
+            $this->movePage($this->movingPageId, $this->moveTargetId, $entries);
+        }
     }
 
     /**
@@ -269,24 +345,17 @@ class PagesIndexPage extends Page
         $pages = $query->orderByDesc('updated_at')->limit(self::PAGE_LIMIT)->get();
 
         $approvals = app(ApprovalManager::class);
+        $tree = $search === '' ? $this->treeRows() : null;
 
         return [
             'pageTotal' => $total,
             'pageLimit' => self::PAGE_LIMIT,
-            'pages' => $pages->map(fn (Entry $page): array => [
-                'id' => (string) $page->getKey(),
-                'title' => (string) ($page->getAttribute('title') ?? 'Untitled'),
-                'path' => $page->path ?? $page->getAttribute('slug'),
-                'status' => $page->status->value,
-                'updated' => $page->updated_at?->diffForHumans() ?? '',
-                'pendingApproval' => $approvals->pendingFor((string) $page->getKey()) !== null,
-                'settingsGroups' => $this->pageSettingsGroups($page),
-                'builderUrl' => url('/pages-builder/edit/'.$page->getKey()),
-                'editUrl' => EntryResource::getUrl('edit', ['record' => $page->getKey(), 'type' => 'page']),
-                'viewUrl' => $page->status->value === 'published' && $page->path !== null
-                    ? url('/'.$page->path)
-                    : null,
-            ])->all(),
+            'pages' => $pages->map(fn (Entry $page): array => $this->pageRow($page, $approvals))->all(),
+            'tree' => $tree === null ? null : array_map(
+                fn (array $row): array => [...$this->pageRow($row['page'], $approvals), 'depth' => $row['depth']],
+                $tree,
+            ),
+            'moveOptions' => $tree !== null && $this->movingPageId !== null ? $this->moveOptions($tree, $this->movingPageId) : [],
             'createFieldsUrl' => EntryResource::getUrl('create', ['type' => 'page']),
             // The canonical index, for when the shortcut list is not enough.
             'allPagesUrl' => EntryResource::getUrl('index', ['type' => 'page']),
@@ -307,5 +376,72 @@ class PagesIndexPage extends Page
                     'builderUrl' => url('/pages-builder/edit/'.$template->getKey()),
                 ])->all(),
         ];
+    }
+
+    /**
+     * One page as the view shows it, in the tree and the flat list alike.
+     *
+     * @return array<string, mixed>
+     */
+    private function pageRow(Entry $page, ApprovalManager $approvals): array
+    {
+        return [
+            'id' => (string) $page->getKey(),
+            'title' => (string) ($page->getAttribute('title') ?? 'Untitled'),
+            'path' => $page->path ?? $page->getAttribute('slug'),
+            'status' => $page->status->value,
+            'updated' => $page->updated_at?->diffForHumans() ?? '',
+            'pendingApproval' => $approvals->pendingFor((string) $page->getKey()) !== null,
+            'settingsGroups' => $this->pageSettingsGroups($page),
+            'builderUrl' => url('/pages-builder/edit/'.$page->getKey()),
+            'editUrl' => EntryResource::getUrl('edit', ['record' => $page->getKey(), 'type' => 'page']),
+            'viewUrl' => $page->status->value === 'published' && $page->path !== null
+                ? url('/'.$page->path)
+                : null,
+        ];
+    }
+
+    /**
+     * The fallback locale's pages as a flattened tree, or null when there
+     * are more than the tree shows. One locale only: a localized site keeps
+     * one slug per locale, and every page twice would read as duplicates.
+     *
+     * @return list<array{page: Entry, depth: int}>|null
+     */
+    private function treeRows(): ?array
+    {
+        $fallback = LocalizationSettings::get()->fallback_locale;
+
+        $query = Entry::type('page')
+            ->whereNull('draft_of')
+            ->where(fn ($q) => $q->where('locale', $fallback)->orWhere('locale', '')->orWhereNull('locale'));
+
+        if ((clone $query)->count() > self::TREE_LIMIT) {
+            return null;
+        }
+
+        return PageTree::flatten($query->get());
+    }
+
+    /**
+     * Where the page being moved may go: every page outside its own
+     * subtree, indented as the tree shows them.
+     *
+     * @param  list<array{page: Entry, depth: int}>  $tree
+     * @return array<string, string>
+     */
+    private function moveOptions(array $tree, string $movingId): array
+    {
+        $excluded = array_flip(PageTree::subtreeIds($tree, $movingId));
+
+        $options = [];
+        foreach ($tree as $row) {
+            $id = (string) $row['page']->getKey();
+            if (! isset($excluded[$id])) {
+                $options[$id] = str_repeat('— ', $row['depth']).PageTree::title($row['page']).' (/'.$row['page']->path.')';
+            }
+        }
+
+        return $options;
     }
 }

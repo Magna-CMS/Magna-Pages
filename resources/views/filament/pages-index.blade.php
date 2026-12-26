@@ -23,7 +23,9 @@
                placeholder="Search pages…"
                class="w-64 rounded-lg border-gray-300 text-sm shadow-sm dark:border-gray-600 dark:bg-gray-900 dark:text-white">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-            @if($pageTotal > $pageLimit)
+            @if($tree !== null)
+                {{ count($tree) }} {{ Str::plural('page', count($tree)) }}. Drag a page onto another to nest it, or use Move.
+            @elseif($pageTotal > $pageLimit)
                 Showing the {{ $pageLimit }} most recently changed of {{ $pageTotal }}.
                 <a href="{{ $allPagesUrl }}" class="underline">See all pages</a>.
             @else
@@ -32,6 +34,10 @@
         </p>
     </div>
 
+    {{-- Unsearched and small enough: the whole site as a tree to drag in. --}}
+    @if($tree !== null)
+        @include('magna-pages::filament.partials.pages-tree', ['tree' => $tree, 'moveOptions' => $moveOptions])
+    @else
     <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-white/10">
         <table class="w-full text-sm">
             <thead>
@@ -95,6 +101,7 @@
             </tbody>
         </table>
     </div>
+    @endif
 
     {{-- Templates: the site's header, footer, and reusable parts.
 

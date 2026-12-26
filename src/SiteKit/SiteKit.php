@@ -54,6 +54,7 @@ class SiteKit
         private readonly PatternManager $patterns,
         private readonly PageSlugs $slugs,
         private readonly KitDiffer $differ,
+        private readonly KitPageParents $parents,
         private readonly array $sections = [],
     ) {}
 
@@ -150,7 +151,7 @@ class SiteKit
             $counts = ['created' => 0, 'updated' => 0, 'menus' => 0, 'patterns' => 0];
 
             foreach (['page' => 'pages', 'pages_template' => 'templates'] as $type => $key) {
-                foreach ($this->kitEntries($kit, $key) as $row) {
+                foreach ($this->parents->ordered($this->kitEntries($kit, $key)) as $row) {
                     $this->applyEntry($type, $row, $actorId, $counts);
                 }
             }
@@ -212,7 +213,7 @@ class SiteKit
             $counts = ['created' => 0, 'menus' => 0, 'patterns' => 0, 'skipped' => 0];
 
             foreach (['page' => 'pages', 'pages_template' => 'templates'] as $type => $key) {
-                foreach ($this->kitEntries($kit, $key) as $row) {
+                foreach ($this->parents->ordered($this->kitEntries($kit, $key)) as $row) {
                     $slug = $row['slug'] ?? null;
                     $locale = is_string($row['locale'] ?? null) ? $row['locale'] : '';
 
@@ -309,7 +310,7 @@ class SiteKit
 
         $rows = [];
         foreach (Entry::type($type)->orderBy('slug')->orderBy('locale')->get() as $entry) {
-            $rows[] = KitComparer::entryRow($entry);
+            $rows[] = $this->parents->exportRow($entry, KitComparer::entryRow($entry));
         }
 
         return $rows;
@@ -342,7 +343,7 @@ class SiteKit
         }
         $locale = is_string($row['locale'] ?? null) ? $row['locale'] : '';
 
-        $data = array_intersect_key($row, array_flip(KitComparer::ENTRY_KEYS));
+        $data = $this->parents->resolveInto($type, $row, array_intersect_key($row, array_flip(KitComparer::ENTRY_KEYS)));
 
         /** @var Entry|null $existing */
         $existing = Entry::type($type)
